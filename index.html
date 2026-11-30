@@ -2264,8 +2264,7 @@
       }`;
     }
      
-    startReminderEngine
-    function renderAll() {
+     function renderAll() {
       applyThemeClass();
       applyTranslations();
       renderDashboard();
@@ -2275,20 +2274,14 @@
       switchTab(activeTab);
     }
 
-     /*************************************************************************
+    /*************************************************************************
      * 11. BOOTSTRAP APP ON LOAD
      *************************************************************************/
     window.addEventListener('DOMContentLoaded', () => {
       document.documentElement.lang = state.lang;
       renderAll();
       startReminderEngine();
-
-      // ✅ Refresh the countdown timer display live every 1 second
-      setInterval(() => {
-        renderReminderSection();
-      }, 1000);
     });
-
 
     // Close modals smoothly on backdrop click
     ['customDrinkModal', 'calculatorModal', 'reminderAlertModal', 'confirmModal'].forEach((modalId) => {
