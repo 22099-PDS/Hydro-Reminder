@@ -1,0 +1,2291 @@
+<!DOCTYPE html>
+<html lang="th" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HydroMate — แอปเตือนดื่มน้ำ / Hydration Tracker</title>
+
+  <!-- Google Fonts: Prompt (Thai) & Inter (English) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Configure Tailwind with custom fonts, dark mode, and animations
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            num: ['Inter', 'Prompt', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            aqua: {
+              50: '#ecfeff',
+              100: '#cffafe',
+              200: '#a5f3fc',
+              300: '#67e8f9',
+              400: '#22d3ee',
+              500: '#06b6d4',
+              600: '#0891b2',
+              700: '#0e7490',
+              800: '#155e75',
+              900: '#164e63',
+            },
+          },
+          boxShadow: {
+            soft: '0 10px 30px -10px rgba(6, 182, 212, 0.16)',
+            card: '0 4px 20px -2px rgba(15, 23, 42, 0.06)',
+            'card-dark': '0 4px 24px -2px rgba(0, 0, 0, 0.35)',
+          },
+          keyframes: {
+            waveSlide: {
+              '0%': { transform: 'translateX(0)' },
+              '100%': { transform: 'translateX(-50%)' },
+            },
+            waveSlideReverse: {
+              '0%': { transform: 'translateX(-50%)' },
+              '100%': { transform: 'translateX(0)' },
+            },
+            bubbleRise: {
+              '0%': { transform: 'translateY(0) scale(0.8)', opacity: '0' },
+              '20%': { opacity: '0.65' },
+              '100%': { transform: 'translateY(-110px) scale(1.2)', opacity: '0' },
+            },
+            floatGentle: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-5px)' },
+            },
+            popIn: {
+              '0%': { transform: 'scale(0.92)', opacity: '0' },
+              '100%': { transform: 'scale(1)', opacity: '1' },
+            },
+          },
+          animation: {
+            'wave-front': 'waveSlide 5.5s linear infinite',
+            'wave-back': 'waveSlideReverse 8s linear infinite',
+            'bubble-1': 'bubbleRise 3.2s ease-in infinite',
+            'bubble-2': 'bubbleRise 4.5s ease-in 1.1s infinite',
+            'bubble-3': 'bubbleRise 3.8s ease-in 2.2s infinite',
+            'float': 'floatGentle 3s ease-in-out infinite',
+            'pop-in': 'popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen transition-colors duration-300 selection:bg-cyan-200 selection:text-cyan-900 overflow-x-hidden">
+
+  <!-- Full-screen Confetti Canvas (Goal Celebration) -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-[100] hidden"></canvas>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col items-center gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 bg-white/85 dark:bg-slate-900/85 backdrop-blur-lg border-b border-slate-200/70 dark:border-slate-800/80 transition-colors">
+    <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <!-- Brand Logo -->
+      <button onclick="switchTab('dashboard')" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-md shadow-cyan-500/25 group-active:scale-95 transition-transform">
+          <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+          </svg>
+        </div>
+        <div class="text-left leading-tight">
+          <div class="font-bold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
+            <span>HydroMate</span>
+          </div>
+          <p id="headerSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400 font-normal">ผู้ช่วยเตือนดื่มน้ำประจำวัน</p>
+        </div>
+      </button>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav class="hidden md:flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-700/60">
+        <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-desktop-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span data-i18n="navDashboard">หน้าหลัก</span>
+        </button>
+        <button data-tab="reminders" onclick="switchTab('reminders')" class="nav-desktop-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <span data-i18n="navReminders">แจ้งเตือน</span>
+        </button>
+        <button data-tab="history" onclick="switchTab('history')" class="nav-desktop-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span data-i18n="navHistory">สถิติ</span>
+        </button>
+        <button data-tab="settings" onclick="switchTab('settings')" class="nav-desktop-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span data-i18n="navSettings">ตั้งค่า</span>
+        </button>
+      </nav>
+
+      <!-- Header Right Controls: Quick Unit, Language Toggle, Dark Mode -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Quick Unit Cycle Button -->
+        <button id="quickUnitBtn" onclick="cycleUnit()" title="Switch Unit" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-50 text-cyan-700 hover:bg-cyan-100 dark:bg-cyan-950/70 dark:text-cyan-300 dark:hover:bg-cyan-900/60 border border-cyan-200/70 dark:border-cyan-800/70 transition-all active:scale-95">
+          ml
+        </button>
+
+        <!-- Bilingual Toggle TH / EN -->
+        <button id="langToggleBtn" onclick="toggleLanguage()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all active:scale-95 flex items-center gap-1">
+          <span id="langBadge">TH</span>
+          <span class="text-slate-400">/</span>
+          <span id="langBadgeAlt" class="text-slate-400">EN</span>
+        </button>
+
+        <!-- Light / Dark Theme Toggle -->
+        <button id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle Theme" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-amber-300 border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-all active:scale-95">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-4xl mx-auto px-4 pt-5 pb-28 md:pb-12">
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="tab-section space-y-5">
+
+      <!-- Goal Reached Celebratory Banner (hidden until >= 100%) -->
+      <div id="goalReachedBanner" class="hidden rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 p-4 text-white shadow-lg shadow-emerald-500/20 flex items-center justify-between gap-3 animate-pop-in">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-2xl shrink-0">🎉</div>
+          <div>
+            <h3 class="font-bold text-base" data-i18n="goalCelebrationTitle">ยอดเยี่ยม! คุณดื่มน้ำครบเป้าหมายวันนี้แล้ว</h3>
+            <p class="text-xs sm:text-sm text-white/90" data-i18n="goalCelebrationDesc">ร่างกายของคุณได้รับน้ำอย่างเพียงพอ รักษาความสม่ำเสมอนี้ไว้นะครับ</p>
+          </div>
+        </div>
+        <button onclick="triggerConfetti()" class="px-3 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold shrink-0 transition active:scale-95" data-i18n="celebrateBtn">ฉลองอีกครั้ง</button>
+      </div>
+
+      <!-- Top Quick Status Bar: Reminder Countdown & Streak -->
+      <div class="grid grid-cols-2 gap-3">
+        <!-- Next Reminder Pill -->
+        <button onclick="switchTab('reminders')" class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800 flex items-center gap-3 text-left hover:border-cyan-300 dark:hover:border-cyan-700 transition-all active:scale-[0.98]">
+          <div id="dashReminderIconBg" class="w-10 h-10 rounded-xl bg-cyan-50 dark:bg-cyan-950/70 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate" data-i18n="nextReminderLabel">แจ้งเตือนรอบถัดไป</p>
+            <p id="dashReminderCountdown" class="font-num font-bold text-sm sm:text-base text-slate-800 dark:text-white truncate">45:00</p>
+          </div>
+        </button>
+
+        <!-- Current Streak Pill -->
+        <button onclick="switchTab('history')" class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800 flex items-center gap-3 text-left hover:border-amber-300 dark:hover:border-amber-700 transition-all active:scale-[0.98]">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center text-xl shrink-0">🔥</div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate" data-i18n="streakLabel">สถิติต่อเนื่อง</p>
+            <p class="font-bold text-sm sm:text-base text-slate-800 dark:text-white truncate">
+              <span id="dashStreakCount" class="font-num">0</span>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400 ml-1" data-i18n="daysUnit">วัน</span>
+            </p>
+          </div>
+        </button>
+      </div>
+
+      <!-- Main Visual Progress & Quick Add Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+        <!-- Left / Top: Liquid-Wave Progress Card -->
+        <div class="lg:col-span-6 bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800 flex flex-col items-center justify-between relative overflow-hidden">
+          <!-- Subtle ambient glow -->
+          <div class="absolute -top-20 -right-20 w-52 h-52 bg-cyan-400/10 dark:bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+          <!-- Card Header -->
+          <div class="w-full flex items-center justify-between mb-3 relative z-10">
+            <div>
+              <h2 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white" data-i18n="todayProgressTitle">ความคืบหน้าวันนี้</h2>
+              <p id="todayDateLabel" class="text-xs text-slate-500 dark:text-slate-400"></p>
+            </div>
+            <button onclick="openCalculatorModal()" class="px-3 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 dark:bg-cyan-950/70 dark:hover:bg-cyan-900/70 text-cyan-700 dark:text-cyan-300 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              <span data-i18n="calcShortBtn">คำนวณเป้า</span>
+            </button>
+          </div>
+
+          <!-- Animated SVG Liquid-Wave Circular Progress -->
+          <div class="relative w-60 h-60 sm:w-64 sm:h-64 my-2 flex items-center justify-center select-none">
+            <!-- Outer Progress Ring SVG -->
+            <svg class="absolute inset-0 w-full h-full -rotate-90 drop-shadow-sm" viewBox="0 0 240 240">
+              <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#22d3ee" />
+                  <stop offset="100%" stop-color="#2563eb" />
+                </linearGradient>
+              </defs>
+              <!-- Background Track -->
+              <circle cx="120" cy="120" r="108" fill="none" stroke-width="10" class="stroke-slate-100 dark:stroke-slate-800" />
+              <!-- Active Progress Arc -->
+              <circle id="progressRingCircle" cx="120" cy="120" r="108" fill="none" stroke="url(#ringGrad)" stroke-width="10" stroke-linecap="round"
+                stroke-dasharray="678.58" stroke-dashoffset="678.58" class="transition-all duration-700 ease-out" />
+            </svg>
+
+            <!-- Inner Water Sphere -->
+            <div class="relative w-[192px] h-[192px] sm:w-[206px] sm:h-[206px] rounded-full overflow-hidden bg-gradient-to-b from-cyan-50/90 to-sky-100/80 dark:from-slate-800/90 dark:to-slate-900 border-4 border-white dark:border-slate-900 shadow-inner">
+
+              <!-- Liquid Level Wrapper (moves smoothly from bottom: -100% to 0%) -->
+              <div id="liquidLevelWrapper" class="absolute inset-x-0 bottom-0 h-full transition-transform duration-700 ease-out" style="transform: translateY(100%);">
+                <!-- Back Wave -->
+                <div class="absolute -top-5 left-0 w-[200%] h-10 animate-wave-back opacity-55">
+                  <svg class="w-full h-full" viewBox="0 0 400 40" preserveAspectRatio="none">
+                    <path d="M0,20 C50,5 150,35 200,20 C250,5 350,35 400,20 L400,40 L0,40 Z" fill="#38bdf8" />
+                  </svg>
+                </div>
+                <!-- Front Wave -->
+                <div class="absolute -top-4 left-0 w-[200%] h-10 animate-wave-front">
+                  <svg class="w-full h-full" viewBox="0 0 400 40" preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="waveFrontGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#06b6d4" />
+                        <stop offset="100%" stop-color="#0284c7" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M0,18 C60,34 140,2 200,18 C260,34 340,2 400,18 L400,40 L0,40 Z" fill="url(#waveFrontGrad)" />
+                  </svg>
+                </div>
+                <!-- Solid Water Body -->
+                <div class="absolute top-4 inset-x-0 bottom-0 bg-gradient-to-b from-cyan-500 via-sky-500 to-blue-600">
+                  <!-- Rising Decorative Bubbles -->
+                  <span class="absolute bottom-3 left-1/4 w-2 h-2 rounded-full bg-white/40 animate-bubble-1"></span>
+                  <span class="absolute bottom-2 left-1/2 w-2.5 h-2.5 rounded-full bg-white/30 animate-bubble-2"></span>
+                  <span class="absolute bottom-4 left-3/4 w-1.5 h-1.5 rounded-full bg-white/45 animate-bubble-3"></span>
+                </div>
+              </div>
+
+              <!-- Center Metrics Overlay -->
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3 z-10">
+                <div class="bg-white/75 dark:bg-slate-900/75 backdrop-blur-md rounded-2xl px-4 py-2.5 shadow-sm border border-white/60 dark:border-slate-700/60">
+                  <div id="progressPercentText" class="font-num font-extrabold text-3xl sm:text-4xl tracking-tight text-slate-900 dark:text-white leading-none">0%</div>
+                  <div class="mt-1.5 text-xs sm:text-sm font-semibold text-cyan-700 dark:text-cyan-300 font-num">
+                    <span id="currentIntakeText">0</span>
+                    <span class="text-slate-400 dark:text-slate-500 font-normal mx-0.5">/</span>
+                    <span id="dailyGoalText">2,200 ml</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Remaining Info & Undo Row -->
+          <div class="w-full mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 relative z-10">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-500 animate-pulse"></span>
+              <span id="remainingText" class="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">เหลืออีก 2,200 ml</span>
+            </div>
+            <button id="undoBtn" onclick="undoLastIntake()" disabled class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+              <span data-i18n="undoBtn">ย้อนกลับ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right / Bottom: Quick Add Beverages Card -->
+        <div class="lg:col-span-6 bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white" data-i18n="quickAddTitle">บันทึกการดื่มน้ำด่วน</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="quickAddSubtitle">แตะเพื่อเพิ่มปริมาณน้ำที่ดื่มได้ทันที</p>
+              </div>
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" id="quickAddUnitBadge">ml</span>
+            </div>
+
+            <!-- 4 Quick-Add Presets -->
+            <div class="grid grid-cols-2 gap-3" id="quickAddGrid">
+              <!-- Dynamically rendered with unit conversion -->
+            </div>
+          </div>
+
+          <!-- Custom Drink Button -->
+          <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+            <button onclick="openCustomDrinkModal()" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white font-semibold text-sm shadow-md shadow-cyan-500/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span data-i18n="customDrinkBtn">เพิ่มปริมาณเอง / เลือกเครื่องดื่ม</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Today's Recent Logs Preview on Dashboard -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <h3 class="font-bold text-base text-slate-900 dark:text-white" data-i18n="todayLogTitle">บันทึกการดื่มวันนี้</h3>
+            <span id="todayLogCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300 font-num">0</span>
+          </div>
+          <button onclick="switchTab('history')" class="text-xs font-semibold text-cyan-600 dark:text-cyan-400 hover:underline" data-i18n="viewAllHistory">ดูสถิติ 7 วัน →</button>
+        </div>
+        <div id="dashTodayLogList" class="space-y-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: REMINDERS ==================== -->
+    <section id="tab-reminders" class="tab-section hidden space-y-5">
+      <!-- Live Countdown Hero Card -->
+      <div class="bg-gradient-to-br from-cyan-500 via-sky-500 to-blue-600 rounded-3xl p-6 text-white shadow-lg shadow-cyan-500/20 relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-semibold mb-2">
+              <span id="reminderStatusDot" class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+              <span id="reminderStatusBadgeText">กำลังทำงาน</span>
+            </div>
+            <p class="text-sm text-white/85" data-i18n="countdownHeading">แจ้งเตือนดื่มน้ำครั้งถัดไปในอีก</p>
+            <div id="bigCountdownDisplay" class="font-num font-extrabold text-5xl sm:text-6xl tracking-tight mt-1">45:00</div>
+            <p id="activeWindowSummary" class="text-xs text-white/80 mt-2">ช่วงเวลาแจ้งเตือน: 08:00 - 22:00</p>
+          </div>
+
+          <!-- Timer Controls -->
+          <div class="flex flex-wrap sm:flex-col gap-2.5">
+            <button id="pauseResumeBtn" onclick="togglePauseReminder()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-white text-cyan-700 hover:bg-cyan-50 font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition active:scale-95">
+              <svg id="pauseIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <span id="pauseResumeText" data-i18n="pauseBtn">หยุดชั่วคราว</span>
+            </button>
+            <button onclick="resetReminderTimer()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-semibold text-sm flex items-center justify-center gap-2 backdrop-blur-sm transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span data-i18n="resetTimerBtn">เริ่มนับใหม่</span>
+            </button>
+            <button onclick="testReminderNow()" class="w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-slate-900/30 hover:bg-slate-900/45 border border-white/25 text-white font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+              <span>🔔</span>
+              <span data-i18n="testReminderBtn">ทดสอบการแจ้งเตือน</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reminder Configuration Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800 space-y-6">
+
+        <!-- Master Toggle -->
+        <div class="flex items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white" data-i18n="enableReminderTitle">เปิดใช้งานระบบแจ้งเตือนดื่มน้ำ</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="enableReminderDesc">แจ้งเตือนอัตโนมัติตามช่วงเวลาและระยะห่างที่กำหนด</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="reminderEnabledToggle" onchange="toggleReminderEnabled(this.checked)" class="sr-only peer" />
+            <div class="w-14 h-8 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-6 after:content-[''] after:absolute after:top-1 after:left-1 after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500 shadow-inner"></div>
+          </label>
+        </div>
+
+        <!-- Interval Selection -->
+        <div>
+          <label class="block text-sm font-bold text-slate-900 dark:text-white mb-3" data-i18n="intervalLabel">ความถี่ในการแจ้งเตือน</label>
+          <div id="intervalPresetGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 mb-3">
+            <!-- Rendered by JS: 15, 30, 45, 60, 90, 120 -->
+          </div>
+          <!-- Custom Interval Input -->
+          <div class="flex items-center gap-2 mt-3 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-2xl border border-slate-200/70 dark:border-slate-700/70">
+            <span class="text-xs font-medium text-slate-600 dark:text-slate-300 shrink-0" data-i18n="customIntervalLabel">กำหนดเอง (นาที):</span>
+            <input type="number" id="customIntervalInput" min="1" max="360" placeholder="45" class="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-num font-semibold text-center focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+            <button onclick="applyCustomInterval()" class="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-600 text-white text-xs font-semibold transition active:scale-95" data-i18n="applyBtn">ตกลง</button>
+          </div>
+        </div>
+
+        <!-- Active Hours Window -->
+        <div class="pt-5 border-t border-slate-100 dark:border-slate-800">
+          <label class="block text-sm font-bold text-slate-900 dark:text-white mb-1" data-i18n="activeHoursTitle">ช่วงเวลาที่ต้องการรับการแจ้งเตือน</label>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3" data-i18n="activeHoursDesc">ระบบจะงดแจ้งเตือนโดยอัตโนมัติเมื่ออยู่นอกช่วงเวลานี้ (เช่น เวลานอน)</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70">
+              <label for="startTimeInput" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1" data-i18n="startTimeLabel">เวลาเริ่มต้น</label>
+              <input type="time" id="startTimeInput" onchange="updateActiveHours()" class="w-full bg-transparent font-num font-bold text-lg text-slate-900 dark:text-white focus:outline-none" />
+            </div>
+            <div class="bg-slate-50 dark:bg-slate-800/70 p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/70">
+              <label for="endTimeInput" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1" data-i18n="endTimeLabel">เวลาสิ้นสุด</label>
+              <input type="time" id="endTimeInput" onchange="updateActiveHours()" class="w-full bg-transparent font-num font-bold text-lg text-slate-900 dark:text-white focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Sound & Browser Notification Controls -->
+        <div class="pt-5 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          <!-- Sound Toggle -->
+          <div class="flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400 flex items-center justify-center text-lg">🔊</div>
+              <div>
+                <h4 class="font-semibold text-sm text-slate-900 dark:text-white" data-i18n="soundChimeTitle">เสียงแจ้งเตือนหยดน้ำ</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="soundChimeDesc">เล่นเสียงหยดน้ำนุ่มนวลเมื่อถึงเวลาดื่มน้ำ</p>
+              </div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" id="soundToggle" onchange="toggleSoundEnabled(this.checked)" class="sr-only peer" />
+              <div class="w-12 h-7 bg-slate-200 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-1 after:left-1 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
+            </label>
+          </div>
+
+          <!-- Browser Notification Permission -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg shrink-0">🔔</div>
+              <div>
+                <h4 class="font-semibold text-sm text-slate-900 dark:text-white" data-i18n="browserNotifTitle">การแจ้งเตือนผ่านเบราว์เซอร์</h4>
+                <p id="browserNotifStatusText" class="text-xs text-slate-500 dark:text-slate-400">ยังไม่ได้อนุญาต (ระบบแจ้งเตือนในแอปยังคงทำงานปกติ)</p>
+              </div>
+            </div>
+            <button id="grantNotifBtn" onclick="requestBrowserNotificationPermission()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 transition active:scale-95" data-i18n="grantPermissionBtn">อนุญาตการแจ้งเตือน</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HISTORY & ANALYTICS ==================== -->
+    <section id="tab-history" class="tab-section hidden space-y-5">
+      <!-- Summary KPI Cards -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400" data-i18n="streakLabel">สถิติต่อเนื่อง</p>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="histStreakVal" class="font-num font-extrabold text-2xl sm:text-3xl text-amber-500">0</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400" data-i18n="daysUnit">วัน</span>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400" data-i18n="weeklyRateLabel">สำเร็จใน 7 วัน</p>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="histWeeklyRateVal" class="font-num font-extrabold text-2xl sm:text-3xl text-emerald-500">0%</span>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800">
+          <p class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400" data-i18n="dailyAvgLabel">เฉลี่ยต่อวัน</p>
+          <div class="mt-1.5">
+            <span id="histDailyAvgVal" class="font-num font-extrabold text-lg sm:text-2xl text-cyan-600 dark:text-cyan-400">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7-Day Bar Chart Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white" data-i18n="chartTitle">สถิติการดื่มน้ำ 7 วันย้อนหลัง</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="chartSubtitle">เปรียบเทียบปริมาณการดื่มรายวันกับเส้นเป้าหมาย</p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span data-i18n="legendMet">ครบเป้า</span></span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span><span data-i18n="legendProgress">กำลังดื่ม</span></span>
+          </div>
+        </div>
+
+        <!-- Chart Plot Area -->
+        <div class="relative h-56 sm:h-64 pt-6 pb-8">
+          <!-- Goal Dashed Reference Line -->
+          <div id="chartGoalLine" class="absolute inset-x-0 border-t-2 border-dashed border-amber-400/90 dark:border-amber-500/80 z-10 pointer-events-none transition-all duration-500" style="bottom: 70%;">
+            <span id="chartGoalLineLabel" class="absolute -top-5 right-0 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-[10px] font-bold font-num shadow-sm">
+              Goal: 2,200 ml
+            </span>
+          </div>
+
+          <!-- Bars Container -->
+          <div id="weeklyBarChart" class="h-full grid grid-cols-7 gap-2 sm:gap-4 items-end relative z-20">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Today's Intake Timeline -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white" data-i18n="todayTimelineTitle">ไทม์ไลน์การดื่มน้ำวันนี้</h3>
+          <span id="histTodayTotalBadge" class="text-xs font-bold font-num px-3 py-1 rounded-full bg-cyan-50 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300">0 ml</span>
+        </div>
+        <div id="historyTodayLogList" class="space-y-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: SETTINGS ==================== -->
+    <section id="tab-settings" class="tab-section hidden space-y-5">
+
+      <!-- Daily Goal Setting Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white" data-i18n="dailyGoalSettingTitle">เป้าหมายการดื่มน้ำต่อวัน</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="dailyGoalSettingDesc">กำหนดปริมาณน้ำที่ต้องการดื่มต่อวัน หรือใช้เครื่องคำนวณอัตโนมัติ</p>
+          </div>
+          <button onclick="openCalculatorModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold shadow-sm hover:opacity-95 flex items-center gap-1.5 transition active:scale-95">
+            <span>✨</span>
+            <span data-i18n="openSmartCalcBtn">คำนวณเป้าหมายอัตโนมัติ</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+          <div class="relative flex-1">
+            <input type="number" id="goalInputField" step="any" min="1" class="w-full px-4 py-3.5 pr-16 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-num font-bold text-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+            <span id="goalInputUnitLabel" class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">ml</span>
+          </div>
+          <button onclick="saveManualGoal()" class="px-6 py-3.5 rounded-2xl bg-slate-900 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-600 text-white font-semibold text-sm transition active:scale-95 shrink-0" data-i18n="saveGoalBtn">บันทึกเป้าหมาย</button>
+        </div>
+      </div>
+
+      <!-- Language, Unit & Theme Preferences -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800 space-y-6">
+        <!-- Language Picker -->
+        <div>
+          <label class="block text-sm font-bold text-slate-900 dark:text-white mb-2.5" data-i18n="prefLangLabel">ภาษา / Language</label>
+          <div class="grid grid-cols-2 gap-3">
+            <button id="langOptTh" onclick="setLanguage('th')" class="p-3.5 rounded-2xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95">
+              <span>🇹🇭</span>
+              <span>ภาษาไทย (TH)</span>
+            </button>
+            <button id="langOptEn" onclick="setLanguage('en')" class="p-3.5 rounded-2xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95">
+              <span>🇬🇧</span>
+              <span>English (EN)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Measurement Unit Picker -->
+        <div class="pt-5 border-t border-slate-100 dark:border-slate-800">
+          <label class="block text-sm font-bold text-slate-900 dark:text-white mb-1" data-i18n="prefUnitLabel">หน่วยวัดปริมาณน้ำ</label>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3" data-i18n="prefUnitDesc">ระบบจะแปลงค่าทั้งหมดในแอปโดยอัตโนมัติ (1 แก้ว = 250 ml, 1 oz = 29.57 ml)</p>
+          <div class="grid grid-cols-3 gap-2.5">
+            <button id="unitOptMl" onclick="setUnit('ml')" class="p-3 rounded-2xl border-2 text-center transition active:scale-95">
+              <div class="font-bold text-sm">ml</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="unitMlName">มิลลิลิตร</div>
+            </button>
+            <button id="unitOptOz" onclick="setUnit('oz')" class="p-3 rounded-2xl border-2 text-center transition active:scale-95">
+              <div class="font-bold text-sm">oz</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="unitOzName">ออนซ์</div>
+            </button>
+            <button id="unitOptCups" onclick="setUnit('cups')" class="p-3 rounded-2xl border-2 text-center transition active:scale-95">
+              <div class="font-bold text-sm" data-i18n="unitCupsShort">แก้ว</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="unitCupsName">250 ml/แก้ว</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Appearance Picker -->
+        <div class="pt-5 border-t border-slate-100 dark:border-slate-800">
+          <label class="block text-sm font-bold text-slate-900 dark:text-white mb-2.5" data-i18n="prefThemeLabel">ธีมการแสดงผล</label>
+          <div class="grid grid-cols-2 gap-3">
+            <button id="themeOptLight" onclick="setTheme('light')" class="p-3.5 rounded-2xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95">
+              <span>☀️</span>
+              <span data-i18n="themeLight">โหมดสว่าง</span>
+            </button>
+            <button id="themeOptDark" onclick="setTheme('dark')" class="p-3.5 rounded-2xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95">
+              <span>🌙</span>
+              <span data-i18n="themeDark">โหมดมืด</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data Management Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-card dark:shadow-card-dark border border-slate-200/70 dark:border-slate-800 space-y-3">
+        <h3 class="font-bold text-base text-slate-900 dark:text-white" data-i18n="dataManageTitle">จัดการข้อมูล</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="dataManageDesc">ข้อมูลทั้งหมดถูกบันทึกไว้ในอุปกรณ์ของคุณโดยอัตโนมัติ</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <button onclick="confirmResetToday()" class="p-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+            <span>🔄</span>
+            <span data-i18n="resetTodayBtn">รีเซ็ตข้อมูลวันนี้</span>
+          </button>
+          <button onclick="confirmClearAllHistory()" class="p-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-950 text-rose-600 dark:text-rose-400 border border-rose-200/70 dark:border-rose-800/60 font-semibold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+            <span>🗑️</span>
+            <span data-i18n="clearHistoryBtn">ล้างประวัติทั้งหมด</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800 px-2 py-2">
+    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-mobile-btn flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-[11px] font-medium" data-i18n="navDashboard">หน้าหลัก</span>
+      </button>
+      <button data-tab="reminders" onclick="switchTab('reminders')" class="nav-mobile-btn flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95 relative">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+        <span class="text-[11px] font-medium" data-i18n="navReminders">แจ้งเตือน</span>
+      </button>
+      <button data-tab="history" onclick="switchTab('history')" class="nav-mobile-btn flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-[11px] font-medium" data-i18n="navHistory">สถิติ</span>
+      </button>
+      <button data-tab="settings" onclick="switchTab('settings')" class="nav-mobile-btn flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="text-[11px] font-medium" data-i18n="navSettings">ตั้งค่า</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL 1: CUSTOM DRINK ==================== -->
+  <div id="customDrinkModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800 animate-pop-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg text-slate-900 dark:text-white" data-i18n="customModalTitle">เพิ่มปริมาณน้ำ / เครื่องดื่ม</h3>
+        <button onclick="closeModal('customDrinkModal')" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- Drink Type Selector -->
+      <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2" data-i18n="drinkTypeLabel">เลือกประเภทเครื่องดื่ม</label>
+      <div id="drinkTypeGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-5">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Amount Control -->
+      <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2" data-i18n="drinkAmountLabel">ปริมาณที่ดื่ม</label>
+      <div class="bg-slate-50 dark:bg-slate-800/80 rounded-2xl p-4 border border-slate-200/70 dark:border-slate-700/70">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <button onclick="adjustCustomDrink(-50)" class="w-11 h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition">−</button>
+          <div class="flex items-baseline justify-center gap-1.5 flex-1">
+            <input type="number" id="customDrinkInput" step="any" min="1" oninput="syncCustomDrinkSliderFromInput()" class="w-24 text-center bg-transparent font-num font-extrabold text-3xl text-cyan-600 dark:text-cyan-400 focus:outline-none" />
+            <span id="customDrinkUnitSpan" class="text-sm font-semibold text-slate-500 dark:text-slate-400">ml</span>
+          </div>
+          <button onclick="adjustCustomDrink(50)" class="w-11 h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95 transition">+</button>
+        </div>
+        <input type="range" id="customDrinkSlider" min="50" max="1500" step="10" value="300" oninput="syncCustomDrinkInputFromSlider()" class="w-full accent-cyan-500 cursor-pointer" />
+      </div>
+
+      <!-- Modal Actions -->
+      <div class="flex gap-3 mt-5">
+        <button onclick="closeModal('customDrinkModal')" class="flex-1 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm transition" data-i18n="cancelBtn">ยกเลิก</button>
+        <button onclick="submitCustomDrink()" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white font-semibold text-sm shadow-md shadow-cyan-500/20 transition active:scale-95" data-i18n="addDrinkConfirmBtn">บันทึกการดื่ม</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: SMART GOAL CALCULATOR ==================== -->
+  <div id="calculatorModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800 animate-pop-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">🧮</span>
+          <h3 class="font-bold text-lg text-slate-900 dark:text-white" data-i18n="calcModalTitle">คำนวณเป้าหมายดื่มน้ำอัตโนมัติ</h3>
+        </div>
+        <button onclick="closeModal('calculatorModal')" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center">✕</button>
+      </div>
+
+      <!-- Weight Slider -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <label class="text-sm font-semibold text-slate-700 dark:text-slate-200" data-i18n="calcWeightLabel">น้ำหนักตัว (กก.)</label>
+          <span class="font-num font-bold text-lg text-cyan-600 dark:text-cyan-400"><span id="calcWeightValue">65</span> <span class="text-xs font-medium text-slate-500" data-i18n="kgUnit">กก.</span></span>
+        </div>
+        <input type="range" id="calcWeightSlider" min="30" max="150" value="65" oninput="updateCalculatorPreview()" class="w-full accent-cyan-500 cursor-pointer" />
+      </div>
+
+      <!-- Activity Level -->
+      <div class="mb-5">
+        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2" data-i18n="calcActivityLabel">ระดับกิจกรรมประจำวัน</label>
+        <div class="grid grid-cols-1 gap-2" id="calcActivityOptions">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Hot Climate Adjustment -->
+      <div class="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/50 mb-5">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">☀️</span>
+          <div>
+            <div class="text-sm font-semibold text-slate-800 dark:text-slate-100" data-i18n="calcHotClimateLabel">สภาพอากาศร้อน / เหงื่อออกง่าย</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400" data-i18n="calcHotClimateDesc">เพิ่มปริมาณน้ำชดเชยอีก +350 ml</div>
+          </div>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input type="checkbox" id="calcHotClimateToggle" onchange="updateCalculatorPreview()" class="sr-only peer" />
+          <div class="w-11 h-6 bg-slate-300 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+        </label>
+      </div>
+
+      <!-- Calculated Recommendation Result -->
+      <div class="rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 p-4 text-white text-center mb-5 shadow-md shadow-cyan-500/20">
+        <p class="text-xs text-white/85" data-i18n="calcResultLabel">ปริมาณน้ำที่แนะนำสำหรับคุณ</p>
+        <div id="calcRecommendedResult" class="font-num font-extrabold text-3xl mt-1">2,500 ml</div>
+      </div>
+
+      <button onclick="applyCalculatedGoal()" class="w-full py-3.5 rounded-2xl bg-slate-900 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-600 text-white font-semibold text-sm transition active:scale-95" data-i18n="calcApplyBtn">ใช้เป้าหมายนี้เลย</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: INTERACTIVE REMINDER ALERT ==================== -->
+  <div id="reminderAlertModal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-slate-900/65 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-sm p-6 text-center shadow-2xl border border-cyan-200 dark:border-cyan-800 animate-pop-in">
+      <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-4xl shadow-lg shadow-cyan-500/30 animate-float mb-4">
+        💧
+      </div>
+      <h3 class="font-bold text-xl text-slate-900 dark:text-white" data-i18n="alertModalTitle">ถึงเวลาดื่มน้ำแล้ว!</h3>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1.5" data-i18n="alertModalDesc">พักสายตาสักครู่แล้วดื่มน้ำเพื่อเติมความสดชื่นให้ร่างกายกันนะครับ</p>
+
+      <div id="alertProgressPill" class="mt-4 inline-block px-3.5 py-1.5 rounded-full bg-cyan-50 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 text-xs font-semibold font-num">
+        0 / 2,200 ml
+      </div>
+
+      <div class="space-y-2.5 mt-5">
+        <button onclick="drinkFromReminderModal()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white font-bold text-sm shadow-md shadow-cyan-500/25 transition active:scale-95">
+          <span id="alertQuickDrinkBtnText">ดื่มเลย (+250 ml)</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="snoozeReminder(10)" class="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition active:scale-95" data-i18n="snooze10Btn">เลื่อน 10 นาที</button>
+          <button onclick="closeModal('reminderAlertModal')" class="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-semibold text-xs transition active:scale-95" data-i18n="dismissBtn">ปิดหน้าต่าง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: CONFIRMATION DIALOG ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-sm p-6 shadow-2xl border border-slate-200/80 dark:border-slate-800 animate-pop-in">
+      <h3 id="confirmModalTitle" class="font-bold text-lg text-slate-900 dark:text-white">ยืนยันการดำเนินการ</h3>
+      <p id="confirmModalDesc" class="text-sm text-slate-500 dark:text-slate-400 mt-1.5"></p>
+      <div class="flex gap-3 mt-6">
+        <button onclick="closeModal('confirmModal')" class="flex-1 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-sm transition" data-i18n="cancelBtn">ยกเลิก</button>
+        <button id="confirmModalActionBtn" class="flex-1 py-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-semibold text-sm transition active:scale-95" data-i18n="confirmBtn">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /*************************************************************************
+     * 1. CONSTANTS, CONVERSIONS & I18N DICTIONARY
+     *************************************************************************/
+    const STORAGE_KEY = 'hydromate_app_state_v1';
+    const OZ_IN_ML = 29.5735;
+    const CUP_IN_ML = 250;
+
+    // Quick add presets stored in ml
+    const QUICK_PRESETS = [
+      { id: 'small', ml: 150, icon: '🥛', key: 'presetSmall' },
+      { id: 'standard', ml: 250, icon: '💧', key: 'presetStandard' },
+      { id: 'bottle', ml: 500, icon: '🧴', key: 'presetBottle' },
+      { id: 'tumbler', ml: 750, icon: '🧊', key: 'presetTumbler' },
+    ];
+
+    // Drink types for custom modal and logs
+    const DRINK_TYPES = [
+      { id: 'water', icon: '💧', color: 'text-cyan-600 bg-cyan-50 dark:bg-cyan-950/70 dark:text-cyan-300', key: 'drinkWater' },
+      { id: 'tea', icon: '🍵', color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/70 dark:text-emerald-300', key: 'drinkTea' },
+      { id: 'coffee', icon: '☕', color: 'text-amber-700 bg-amber-50 dark:bg-amber-950/70 dark:text-amber-300', key: 'drinkCoffee' },
+      { id: 'sports', icon: '⚡', color: 'text-sky-600 bg-sky-50 dark:bg-sky-950/70 dark:text-sky-300', key: 'drinkSports' },
+      { id: 'juice', icon: '🧃', color: 'text-orange-600 bg-orange-50 dark:bg-orange-950/70 dark:text-orange-300', key: 'drinkJuice' },
+    ];
+
+    const INTERVAL_PRESETS = [15, 30, 45, 60, 90, 120];
+
+    const I18N = {
+      th: {
+        headerSubtitle: 'ผู้ช่วยเตือนดื่มน้ำประจำวัน',
+        navDashboard: 'หน้าหลัก',
+        navReminders: 'แจ้งเตือน',
+        navHistory: 'สถิติ',
+        navSettings: 'ตั้งค่า',
+        goalCelebrationTitle: 'ยอดเยี่ยม! คุณดื่มน้ำครบเป้าหมายวันนี้แล้ว',
+        goalCelebrationDesc: 'ร่างกายของคุณได้รับน้ำอย่างเพียงพอ รักษาความสม่ำเสมอนี้ไว้นะครับ',
+        celebrateBtn: 'ฉลองอีกครั้ง',
+        nextReminderLabel: 'แจ้งเตือนรอบถัดไป',
+        streakLabel: 'สถิติต่อเนื่อง',
+        daysUnit: 'วัน',
+        todayProgressTitle: 'ความคืบหน้าวันนี้',
+        calcShortBtn: 'คำนวณเป้า',
+        remainingPrefix: 'เหลืออีก',
+        goalCompletedBadge: 'ครบเป้าหมายแล้ว! 🎉',
+        undoBtn: 'ย้อนกลับ',
+        quickAddTitle: 'บันทึกการดื่มน้ำด่วน',
+        quickAddSubtitle: 'แตะเพื่อเพิ่มปริมาณน้ำที่ดื่มได้ทันที',
+        customDrinkBtn: 'เพิ่มปริมาณเอง / เลือกเครื่องดื่ม',
+        todayLogTitle: 'บันทึกการดื่มวันนี้',
+        viewAllHistory: 'ดูสถิติ 7 วัน →',
+        emptyLogText: 'ยังไม่มีบันทึกการดื่มน้ำวันนี้ เริ่มดื่มแก้วแรกกันเลย!',
+        presetSmall: 'แก้วเล็ก',
+        presetStandard: 'แก้วมาตรฐาน',
+        presetBottle: 'ขวดน้ำ',
+        presetTumbler: 'แก้วเก็บความเย็น',
+        drinkWater: 'น้ำเปล่า',
+        drinkTea: 'ชา',
+        drinkCoffee: 'กาแฟ',
+        drinkSports: 'เกลือแร่',
+        drinkJuice: 'น้ำผลไม้/นม',
+        countdownHeading: 'แจ้งเตือนดื่มน้ำครั้งถัดไปในอีก',
+        pauseBtn: 'หยุดชั่วคราว',
+        resumeBtn: 'ดำเนินการต่อ',
+        resetTimerBtn: 'เริ่มนับใหม่',
+        testReminderBtn: 'ทดสอบการแจ้งเตือน',
+        enableReminderTitle: 'เปิดใช้งานระบบแจ้งเตือนดื่มน้ำ',
+        enableReminderDesc: 'แจ้งเตือนอัตโนมัติตามช่วงเวลาและระยะห่างที่กำหนด',
+        intervalLabel: 'ความถี่ในการแจ้งเตือน',
+        minUnit: 'นาที',
+        customIntervalLabel: 'กำหนดเอง (นาที):',
+        applyBtn: 'ตกลง',
+        activeHoursTitle: 'ช่วงเวลาที่ต้องการรับการแจ้งเตือน',
+        activeHoursDesc: 'ระบบจะงดแจ้งเตือนโดยอัตโนมัติเมื่ออยู่นอกช่วงเวลานี้ (เช่น เวลานอน)',
+        startTimeLabel: 'เวลาเริ่มต้น',
+        endTimeLabel: 'เวลาสิ้นสุด',
+        soundChimeTitle: 'เสียงแจ้งเตือนหยดน้ำ',
+        soundChimeDesc: 'เล่นเสียงหยดน้ำนุ่มนวลเมื่อถึงเวลาดื่มน้ำ',
+        browserNotifTitle: 'การแจ้งเตือนผ่านเบราว์เซอร์',
+        grantPermissionBtn: 'อนุญาตการแจ้งเตือน',
+        notifGrantedBtn: 'อนุญาตแล้ว ✓',
+        notifStatusGranted: 'เปิดใช้งานแล้ว — แจ้งเตือนแม้พับหน้าจอเบราว์เซอร์',
+        notifStatusDefault: 'ยังไม่ได้อนุญาต (ระบบแจ้งเตือนในแอปยังคงทำงานปกติ)',
+        notifStatusDenied: 'ถูกปิดกั้นโดยเบราว์เซอร์ (ใช้การแจ้งเตือนในแอปและเสียงแทนได้ปกติ)',
+        notifStatusUnsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนภายนอก (ใช้การแจ้งเตือนในแอปได้ปกติ)',
+        statusActive: 'กำลังทำงาน',
+        statusPaused: 'หยุดชั่วคราว',
+        statusOff: 'ปิดการแจ้งเตือน',
+        statusOutside: 'นอกช่วงเวลาแจ้งเตือน',
+        activeWindowPrefix: 'ช่วงเวลาแจ้งเตือน:',
+        weeklyRateLabel: 'สำเร็จใน 7 วัน',
+        dailyAvgLabel: 'เฉลี่ยต่อวัน',
+        chartTitle: 'สถิติการดื่มน้ำ 7 วันย้อนหลัง',
+        chartSubtitle: 'เปรียบเทียบปริมาณการดื่มรายวันกับเส้นเป้าหมาย',
+        legendMet: 'ครบเป้า',
+        legendProgress: 'กำลังดื่ม',
+        goalLinePrefix: 'เป้า:',
+        todayTimelineTitle: 'ไทม์ไลน์การดื่มน้ำวันนี้',
+        dailyGoalSettingTitle: 'เป้าหมายการดื่มน้ำต่อวัน',
+        dailyGoalSettingDesc: 'กำหนดปริมาณน้ำที่ต้องการดื่มต่อวัน หรือใช้เครื่องคำนวณอัตโนมัติ',
+        openSmartCalcBtn: 'คำนวณเป้าหมายอัตโนมัติ',
+        saveGoalBtn: 'บันทึกเป้าหมาย',
+        prefLangLabel: 'ภาษา / Language',
+        prefUnitLabel: 'หน่วยวัดปริมาณน้ำ',
+        prefUnitDesc: 'ระบบจะแปลงค่าทั้งหมดในแอปโดยอัตโนมัติ (1 แก้ว = 250 ml, 1 oz = 29.57 ml)',
+        unitMlName: 'มิลลิลิตร',
+        unitOzName: 'ออนซ์',
+        unitCupsShort: 'แก้ว',
+        unitCupsName: '250 ml/แก้ว',
+        prefThemeLabel: 'ธีมการแสดงผล',
+        themeLight: 'โหมดสว่าง',
+        themeDark: 'โหมดมืด',
+        dataManageTitle: 'จัดการข้อมูล',
+        dataManageDesc: 'ข้อมูลทั้งหมดถูกบันทึกไว้ในอุปกรณ์ของคุณโดยอัตโนมัติ',
+        resetTodayBtn: 'รีเซ็ตข้อมูลวันนี้',
+        clearHistoryBtn: 'ล้างประวัติทั้งหมด',
+        customModalTitle: 'เพิ่มปริมาณน้ำ / เครื่องดื่ม',
+        drinkTypeLabel: 'เลือกประเภทเครื่องดื่ม',
+        drinkAmountLabel: 'ปริมาณที่ดื่ม',
+        cancelBtn: 'ยกเลิก',
+        confirmBtn: 'ยืนยัน',
+        addDrinkConfirmBtn: 'บันทึกการดื่ม',
+        calcModalTitle: 'คำนวณเป้าหมายดื่มน้ำอัตโนมัติ',
+        calcWeightLabel: 'น้ำหนักตัว (กก.)',
+        kgUnit: 'กก.',
+        calcActivityLabel: 'ระดับกิจกรรมประจำวัน',
+        actLight: 'นั่งทำงาน / กิจกรรมเบา',
+        actLightDesc: 'ทำงานออฟฟิศ ไม่ค่อยออกกำลังกาย',
+        actModerate: 'ออกกำลังกายทั่วไป',
+        actModerateDesc: 'เดินเยอะ หรือออกกำลังกาย 30-45 นาที (+350 ml)',
+        actActive: 'เล่นกีฬาหนัก / ทำงานกลางแจ้ง',
+        actActiveDesc: 'ออกกำลังกายหนักเกิน 60 นาที (+700 ml)',
+        calcHotClimateLabel: 'สภาพอากาศร้อน / เหงื่อออกง่าย',
+        calcHotClimateDesc: 'เพิ่มปริมาณน้ำชดเชยอีก +350 ml',
+        calcResultLabel: 'ปริมาณน้ำที่แนะนำสำหรับคุณ',
+        calcApplyBtn: 'ใช้เป้าหมายนี้เลย',
+        alertModalTitle: 'ถึงเวลาดื่มน้ำแล้ว!',
+        alertModalDesc: 'พักสายตาสักครู่แล้วดื่มน้ำเพื่อเติมความสดชื่นให้ร่างกายกันนะครับ',
+        drinkNowPrefix: 'ดื่มเลย',
+        snooze10Btn: 'เลื่อน 10 นาที',
+        dismissBtn: 'ปิดหน้าต่าง',
+        toastAdded: 'บันทึกการดื่ม',
+        toastUndone: 'ย้อนกลับรายการล่าสุดแล้ว',
+        toastDeleted: 'ลบรายการแล้ว',
+        toastGoalUpdated: 'อัปเดตเป้าหมายใหม่เรียบร้อยแล้ว',
+        toastInvalidGoal: 'กรุณาระบุเป้าหมายที่มากกว่า 0',
+        toastIntervalUpdated: 'ตั้งเวลาแจ้งเตือนทุกๆ',
+        toastInvalidInterval: 'กรุณาระบุเวลาระหว่าง 1 - 360 นาที',
+        toastSnoozed: 'เลื่อนการแจ้งเตือนออกไป 10 นาทีแล้ว',
+        toastTimerReset: 'เริ่มนับถอยหลังรอบใหม่แล้ว',
+        toastResetTodayDone: 'รีเซ็ตข้อมูลวันนี้เรียบร้อยแล้ว',
+        toastClearHistoryDone: 'ล้างประวัติทั้งหมดเรียบร้อยแล้ว',
+        toastNotifGranted: 'เปิดรับการแจ้งเตือนผ่านเบราว์เซอร์แล้ว!',
+        toastNotifBlocked: 'เบราว์เซอร์ไม่อนุญาตแจ้งเตือน แต่การแจ้งเตือนในแอปพร้อมเสียงยังทำงานปกติ',
+        confirmResetTodayTitle: 'รีเซ็ตข้อมูลวันนี้?',
+        confirmResetTodayDesc: 'รายการดื่มน้ำทั้งหมดของวันนี้จะถูกลบออก และเริ่มต้นที่ 0 ใหม่',
+        confirmClearAllTitle: 'ล้างประวัติการดื่มน้ำทั้งหมด?',
+        confirmClearAllDesc: 'สถิติย้อนหลังและบันทึกทุกวันจะถูกลบถาวร ไม่สามารถกู้คืนได้',
+        todayShort: 'วันนี้',
+        weekdaysShort: ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'],
+        unitDisplay: { ml: 'ml', oz: 'oz', cups: 'แก้ว' },
+      },
+      en: {
+        headerSubtitle: 'Daily Hydration Companion',
+        navDashboard: 'Dashboard',
+        navReminders: 'Reminders',
+        navHistory: 'History',
+        navSettings: 'Settings',
+        goalCelebrationTitle: 'Awesome! Daily hydration goal reached!',
+        goalCelebrationDesc: 'Your body is well hydrated today. Keep up this healthy habit!',
+        celebrateBtn: 'Celebrate',
+        nextReminderLabel: 'Next Reminder',
+        streakLabel: 'Daily Streak',
+        daysUnit: 'days',
+        todayProgressTitle: "Today's Progress",
+        calcShortBtn: 'Smart Calc',
+        remainingPrefix: 'Remaining',
+        goalCompletedBadge: 'Goal Reached! 🎉',
+        undoBtn: 'Undo',
+        quickAddTitle: 'Quick Add Water',
+        quickAddSubtitle: 'Tap a cup or bottle size to log instantly',
+        customDrinkBtn: 'Custom Amount & Drink Type',
+        todayLogTitle: "Today's Intake",
+        viewAllHistory: '7-Day Analytics →',
+        emptyLogText: 'No drinks logged today yet. Start with your first glass!',
+        presetSmall: 'Small Glass',
+        presetStandard: 'Standard Glass',
+        presetBottle: 'Water Bottle',
+        presetTumbler: 'Large Tumbler',
+        drinkWater: 'Water',
+        drinkTea: 'Tea',
+        drinkCoffee: 'Coffee',
+        drinkSports: 'Sports Drink',
+        drinkJuice: 'Juice / Milk',
+        countdownHeading: 'Next water reminder in',
+        pauseBtn: 'Pause',
+        resumeBtn: 'Resume',
+        resetTimerBtn: 'Reset Timer',
+        testReminderBtn: 'Test Reminder',
+        enableReminderTitle: 'Enable Hydration Reminders',
+        enableReminderDesc: 'Automatically remind you at your chosen interval during active hours',
+        intervalLabel: 'Reminder Interval',
+        minUnit: 'min',
+        customIntervalLabel: 'Custom (minutes):',
+        applyBtn: 'Apply',
+        activeHoursTitle: 'Active Reminder Hours',
+        activeHoursDesc: 'Reminders automatically pause outside this window (e.g., while sleeping)',
+        startTimeLabel: 'Start Time',
+        endTimeLabel: 'End Time',
+        soundChimeTitle: 'Water-Drop Chime Sound',
+        soundChimeDesc: 'Play a gentle soothing water chime when a reminder triggers',
+        browserNotifTitle: 'Browser Notifications',
+        grantPermissionBtn: 'Grant Permission',
+        notifGrantedBtn: 'Enabled ✓',
+        notifStatusGranted: 'Active — receive alerts even when the tab is in the background',
+        notifStatusDefault: 'Not enabled yet (in-app alerts and chime always work)',
+        notifStatusDenied: 'Blocked by browser (in-app alerts and chime still work reliably)',
+        notifStatusUnsupported: 'Not supported in this view (in-app alerts work reliably)',
+        statusActive: 'Active',
+        statusPaused: 'Paused',
+        statusOff: 'Off',
+        statusOutside: 'Outside Active Hours',
+        activeWindowPrefix: 'Active hours:',
+        weeklyRateLabel: '7-Day Goal Rate',
+        dailyAvgLabel: 'Daily Average',
+        chartTitle: '7-Day Hydration History',
+        chartSubtitle: 'Daily water intake compared against your target goal line',
+        legendMet: 'Goal Met',
+        legendProgress: 'In Progress',
+        goalLinePrefix: 'Goal:',
+        todayTimelineTitle: "Today's Intake Timeline",
+        dailyGoalSettingTitle: 'Daily Hydration Goal',
+        dailyGoalSettingDesc: 'Set a custom daily target or calculate your ideal intake automatically',
+        openSmartCalcBtn: 'Smart Goal Calculator',
+        saveGoalBtn: 'Save Goal',
+        prefLangLabel: 'Language / ภาษา',
+        prefUnitLabel: 'Measurement Unit',
+        prefUnitDesc: 'All values convert automatically (1 cup = 250 ml, 1 oz = 29.57 ml)',
+        unitMlName: 'Milliliters',
+        unitOzName: 'Fluid Ounces',
+        unitCupsShort: 'Cups',
+        unitCupsName: '250 ml / cup',
+        prefThemeLabel: 'Appearance',
+        themeLight: 'Light Mode',
+        themeDark: 'Dark Mode',
+        dataManageTitle: 'Data Management',
+        dataManageDesc: 'All preferences and logs are automatically saved on your device',
+        resetTodayBtn: "Reset Today's Data",
+        clearHistoryBtn: 'Clear All History',
+        customModalTitle: 'Add Custom Drink',
+        drinkTypeLabel: 'Select Beverage Type',
+        drinkAmountLabel: 'Volume',
+        cancelBtn: 'Cancel',
+        confirmBtn: 'Confirm',
+        addDrinkConfirmBtn: 'Add Drink',
+        calcModalTitle: 'Smart Goal Calculator',
+        calcWeightLabel: 'Body Weight (kg)',
+        kgUnit: 'kg',
+        calcActivityLabel: 'Daily Activity Level',
+        actLight: 'Light / Desk Work',
+        actLightDesc: 'Mostly sitting with light daily movement',
+        actModerate: 'Moderate Exercise',
+        actModerateDesc: 'Active walking or 30–45 min workout (+350 ml)',
+        actActive: 'Heavy Sports / Outdoor',
+        actActiveDesc: 'Intense training >60 min or outdoor work (+700 ml)',
+        calcHotClimateLabel: 'Hot Climate / Humid Weather',
+        calcHotClimateDesc: 'Adds +350 ml to compensate for extra hydration loss',
+        calcResultLabel: 'Recommended Daily Goal',
+        calcApplyBtn: 'Apply This Goal',
+        alertModalTitle: 'Time to Drink Water!',
+        alertModalDesc: 'Take a quick break and drink a refreshing glass of water to stay energized.',
+        drinkNowPrefix: 'Drink Now',
+        snooze10Btn: 'Snooze 10 min',
+        dismissBtn: 'Dismiss',
+        toastAdded: 'Logged',
+        toastUndone: 'Last intake entry undone',
+        toastDeleted: 'Entry deleted',
+        toastGoalUpdated: 'Daily goal updated!',
+        toastInvalidGoal: 'Please enter a valid goal greater than 0',
+        toastIntervalUpdated: 'Reminder set to every',
+        toastInvalidInterval: 'Please enter between 1 and 360 minutes',
+        toastSnoozed: 'Reminder snoozed for 10 minutes',
+        toastTimerReset: 'Reminder timer reset',
+        toastResetTodayDone: "Today's intake has been reset",
+        toastClearHistoryDone: 'All hydration history cleared',
+        toastNotifGranted: 'Browser notifications enabled!',
+        toastNotifBlocked: 'Browser notifications blocked; in-app alerts & sound remain active',
+        confirmResetTodayTitle: "Reset Today's Intake?",
+        confirmResetTodayDesc: "All of today's logged drinks will be cleared back to 0.",
+        confirmClearAllTitle: 'Clear All History?',
+        confirmClearAllDesc: 'All multi-day logs and analytics will be permanently removed.',
+        todayShort: 'Today',
+        weekdaysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        unitDisplay: { ml: 'ml', oz: 'oz', cups: 'cups' },
+      },
+    };
+
+    /*************************************************************************
+     * 2. APPLICATION STATE & PERSISTENCE
+     *************************************************************************/
+    const DEFAULT_STATE = {
+      lang: 'th',
+      unit: 'ml',
+      theme: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      goalMl: 2200,
+      calcProfile: {
+        weight: 65,
+        activity: 'moderate',
+        hotClimate: true,
+      },
+      logsByDate: {},
+      celebratedDate: '',
+      reminder: {
+        enabled: true,
+        intervalMin: 45,
+        startTime: '08:00',
+        endTime: '22:00',
+        soundEnabled: true,
+        paused: false,
+        remainingSec: 45 * 60,
+        lastTickAt: Date.now(),
+      },
+    };
+
+    let state = loadState();
+    let activeTab = 'dashboard';
+    let selectedCustomDrinkType = 'water';
+    let customDrinkMl = 300;
+    let confirmCallback = null;
+    let reminderIntervalId = null;
+    let audioCtx = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        const merged = {
+          ...DEFAULT_STATE,
+          ...parsed,
+          calcProfile: { ...DEFAULT_STATE.calcProfile, ...(parsed.calcProfile || {}) },
+          reminder: { ...DEFAULT_STATE.reminder, ...(parsed.reminder || {}) },
+          logsByDate: parsed.logsByDate || {},
+        };
+
+        // Reconcile elapsed time since last session if reminder was active and unpaused
+        if (merged.reminder.enabled && !merged.reminder.paused && merged.reminder.lastTickAt) {
+          const elapsedSec = Math.floor((Date.now() - merged.reminder.lastTickAt) / 1000);
+          if (elapsedSec > 0 && elapsedSec < 86400) {
+            const periodSec = Math.max(60, merged.reminder.intervalMin * 60);
+            let rem = (merged.reminder.remainingSec ?? periodSec) - elapsedSec;
+            while (rem <= 0) rem += periodSec;
+            merged.reminder.remainingSec = rem;
+          }
+        }
+        merged.reminder.lastTickAt = Date.now();
+        return merged;
+      } catch (err) {
+        console.error('Failed to load state:', err);
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        state.reminder.lastTickAt = Date.now();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Failed to save state:', err);
+      }
+    }
+
+    /*************************************************************************
+     * 3. DATE, UNIT CONVERSION & FORMATTING HELPERS
+     *************************************************************************/
+    function t(key) {
+      return I18N[state.lang]?.[key] ?? I18N.th[key] ?? key;
+    }
+
+    function getLocalDateKey(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getUnitLabel(unit = state.unit) {
+      return I18N[state.lang].unitDisplay[unit] || unit;
+    }
+
+    // Convert ml to selected unit as clean numeric value
+    function mlToUnitValue(ml, unit = state.unit) {
+      if (unit === 'oz') return Number((ml / OZ_IN_ML).toFixed(1));
+      if (unit === 'cups') return Number((ml / CUP_IN_ML).toFixed(2));
+      return Math.round(ml);
+    }
+
+    // Convert selected unit value back to ml
+    function unitValueToMl(val, unit = state.unit) {
+      if (unit === 'oz') return Math.round(val * OZ_IN_ML);
+      if (unit === 'cups') return Math.round(val * CUP_IN_ML);
+      return Math.round(val);
+    }
+
+    // Format ml for UI display in current unit
+    function formatVolume(ml, includeUnit = true, unit = state.unit) {
+      const val = mlToUnitValue(ml, unit);
+      const formattedNum =
+        unit === 'ml'
+          ? Math.round(val).toLocaleString()
+          : Number(val.toFixed(1)).toLocaleString(undefined, { maximumFractionDigits: 1 });
+      return includeUnit ? `${formattedNum} ${getUnitLabel(unit)}` : formattedNum;
+    }
+
+    function getTodayLogs() {
+      const key = getLocalDateKey();
+      return state.logsByDate[key] || [];
+    }
+
+    function getDateTotalMl(dateKey) {
+      const logs = state.logsByDate[dateKey] || [];
+      return logs.reduce((sum, item) => sum + (Number(item.amountMl) || 0), 0);
+    }
+
+    function getTodayTotalMl() {
+      return getDateTotalMl(getLocalDateKey());
+    }
+
+    function formatTimeHHMM(ts) {
+      const d = new Date(ts);
+      return d.toLocaleTimeString(state.lang === 'th' ? 'th-TH' : 'en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    }
+
+    function formatCountdown(totalSec) {
+      const sec = Math.max(0, Math.floor(totalSec));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const mm = String(m).padStart(2, '0');
+      const ss = String(s).padStart(2, '0');
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    /*************************************************************************
+     * 4. WEB AUDIO API WATER-DROP CHIME SYNTHESIZER (NO EXTERNAL URLS)
+     *************************************************************************/
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    // Pleasant water-drop + harmonic bell chime for reminders
+    function playWaterReminderChime() {
+      if (!state.reminder.soundEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // 1) Water droplet "bloop"
+        const dropOsc = ctx.createOscillator();
+        const dropGain = ctx.createGain();
+        dropOsc.type = 'sine';
+        dropOsc.frequency.setValueAtTime(420, now);
+        dropOsc.frequency.exponentialRampToValueAtTime(1050, now + 0.11);
+        dropGain.gain.setValueAtTime(0.001, now);
+        dropGain.gain.linearRampToValueAtTime(0.28, now + 0.02);
+        dropGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        dropOsc.connect(dropGain);
+        dropGain.connect(ctx.destination);
+        dropOsc.start(now);
+        dropOsc.stop(now + 0.16);
+
+        // 2) Soft double harmonic chime (C5 -> G5)
+        const notes = [
+          { freq: 587.33, start: now + 0.14, dur: 0.55, vol: 0.16 }, // D5
+          { freq: 880.0, start: now + 0.28, dur: 0.75, vol: 0.18 },  // A5
+        ];
+        notes.forEach((n) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(n.freq, n.start);
+          gain.gain.setValueAtTime(0.001, n.start);
+          gain.gain.linearRampToValueAtTime(n.vol, n.start + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0008, n.start + n.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(n.start);
+          osc.stop(n.start + n.dur + 0.02);
+        });
+      } catch (err) {
+        console.warn('Audio playback skipped:', err);
+      }
+    }
+
+    // Subtle droplet pop when logging water
+    function playDropPopSound() {
+      if (!state.reminder.soundEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.exponentialRampToValueAtTime(840, now + 0.09);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } catch (err) {
+        // Ignore safely
+      }
+    }
+
+    /*************************************************************************
+     * 5. CONFETTI CELEBRATION ENGINE
+     *************************************************************************/
+    function triggerConfetti() {
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.classList.remove('hidden');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#06b6d4', '#38bdf8', '#2563eb', '#10b981', '#f59e0b', '#ec4899'];
+      const particles = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height * 0.4,
+        w: 6 + Math.random() * 6,
+        h: 8 + Math.random() * 8,
+        vx: (Math.random() - 0.5) * 5,
+        vy: 2.5 + Math.random() * 4.5,
+        angle: Math.random() * Math.PI * 2,
+        vAngle: (Math.random() - 0.5) * 0.22,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        opacity: 1,
+      }));
+
+      let frame = 0;
+      function animate() {
+        frame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let activeCount = 0;
+
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.06;
+          p.angle += p.vAngle;
+          if (frame > 90) p.opacity = Math.max(0, p.opacity - 0.02);
+
+          if (p.y < canvas.height + 30 && p.opacity > 0) {
+            activeCount++;
+            ctx.save();
+            ctx.globalAlpha = p.opacity;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.angle);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          }
+        });
+
+        if (activeCount > 0 && frame < 190) {
+          requestAnimationFrame(animate);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          canvas.classList.add('hidden');
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    /*************************************************************************
+     * 6. TOAST NOTIFICATION SYSTEM
+     *************************************************************************/
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const palette = {
+        info: 'bg-slate-900 dark:bg-white text-white dark:text-slate-900',
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        danger: 'bg-rose-600 text-white',
+      };
+      const icons = { info: '💧', success: '✅', warning: '⚠️', danger: '🗑️' };
+
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 animate-pop-in ${palette[type] || palette.info}`;
+      toast.innerHTML = `<span>${icons[type] || '💧'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    /*************************************************************************
+     * 7. CORE HYDRATION LOGIC (ADD, UNDO, DELETE, STREAK)
+     *************************************************************************/
+    function addWaterIntake(amountMl, drinkType = 'water') {
+      const cleanMl = Math.max(1, Math.round(amountMl));
+      const todayKey = getLocalDateKey();
+      const prevTotal = getTodayTotalMl();
+
+      if (!state.logsByDate[todayKey]) {
+        state.logsByDate[todayKey] = [];
+      }
+
+      const entry = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        amountMl: cleanMl,
+        type: drinkType,
+        timestamp: Date.now(),
+      };
+
+      state.logsByDate[todayKey].unshift(entry);
+      const newTotal = prevTotal + cleanMl;
+
+      // Reset reminder timer cleanly after drinking so user isn't alerted immediately
+      if (state.reminder.enabled && !state.reminder.paused) {
+        state.reminder.remainingSec = state.reminder.intervalMin * 60;
+      }
+
+      playDropPopSound();
+
+      // Check 100% goal milestone celebration
+      if (prevTotal < state.goalMl && newTotal >= state.goalMl && state.celebratedDate !== todayKey) {
+        state.celebratedDate = todayKey;
+        setTimeout(() => triggerConfetti(), 180);
+      }
+
+      saveState();
+      renderAll();
+
+      const drinkInfo = DRINK_TYPES.find((d) => d.id === drinkType) || DRINK_TYPES[0];
+      showToast(`${t('toastAdded')} ${t(drinkInfo.key)} +${formatVolume(cleanMl)}`, 'success');
+    }
+
+    function undoLastIntake() {
+      const todayKey = getLocalDateKey();
+      const logs = state.logsByDate[todayKey];
+      if (!logs || logs.length === 0) return;
+
+      logs.shift();
+      saveState();
+      renderAll();
+      showToast(t('toastUndone'), 'info');
+    }
+
+    function deleteLogEntry(entryId) {
+      const todayKey = getLocalDateKey();
+      const logs = state.logsByDate[todayKey];
+      if (!logs) return;
+
+      state.logsByDate[todayKey] = logs.filter((item) => item.id !== entryId);
+      saveState();
+      renderAll();
+      showToast(t('toastDeleted'), 'info');
+    }
+
+    // Calculate consecutive daily goal streak
+    function calculateStreak() {
+      let streak = 0;
+      const now = new Date();
+      const todayKey = getLocalDateKey(now);
+      const todayMet = getDateTotalMl(todayKey) >= state.goalMl;
+
+      // If today is met, start counting from today; otherwise start from yesterday
+      let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (!todayMet) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+
+      for (let i = 0; i < 365; i++) {
+        const key = getLocalDateKey(cursor);
+        if (getDateTotalMl(key) >= state.goalMl) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    // Build last 7 days dataset (oldest -> today)
+    function getLast7DaysData() {
+      const days = [];
+      const today = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+        const key = getLocalDateKey(d);
+        const totalMl = getDateTotalMl(key);
+        days.push({
+          key,
+          dateObj: d,
+          isToday: i === 0,
+          dayNum: d.getDate(),
+          weekdayIdx: d.getDay(),
+          totalMl,
+          metGoal: totalMl >= state.goalMl,
+        });
+      }
+      return days;
+    }
+
+    /*************************************************************************
+     * 8. REMINDER ENGINE & BROWSER NOTIFICATIONS
+     *************************************************************************/
+    function isWithinActiveHours(now = new Date()) {
+      const [sh, sm] = (state.reminder.startTime || '08:00').split(':').map(Number);
+      const [eh, em] = (state.reminder.endTime || '22:00').split(':').map(Number);
+      const curMin = now.getHours() * 60 + now.getMinutes();
+      const startMin = sh * 60 + sm;
+      const endMin = eh * 60 + em;
+
+      if (startMin <= endMin) {
+        return curMin >= startMin && curMin <= endMin;
+      }
+      // Handles overnight range (e.g. 22:00 to 06:00)
+      return curMin >= startMin || curMin <= endMin;
+    }
+
+    function startReminderEngine() {
+      if (reminderIntervalId) clearInterval(reminderIntervalId);
+      reminderIntervalId = setInterval(() => {
+        if (!state.reminder.enabled || state.reminder.paused) {
+          renderReminderTickUI();
+          return;
+        }
+
+        if (!isWithinActiveHours()) {
+          renderReminderTickUI();
+          return;
+        }
+
+        state.reminder.remainingSec = Math.max(0, state.reminder.remainingSec - 1);
+
+        if (state.reminder.remainingSec <= 0) {
+          // Reset timer for next cycle & trigger alert
+          state.reminder.remainingSec = state.reminder.intervalMin * 60;
+          saveState();
+          triggerReminderAlert(false);
+        } else if (state.reminder.remainingSec % 10 === 0) {
+          saveState();
+        }
+
+        renderReminderTickUI();
+      }, 1000);
+    }
+
+    function triggerReminderAlert(isTest = false) {
+      // 1) Play gentle Web Audio chime
+      playWaterReminderChime();
+
+      // 2) Show interactive in-app Reminder Modal
+      const totalMl = getTodayTotalMl();
+      document.getElementById('alertProgressPill').textContent = `${formatVolume(totalMl, false)} / ${formatVolume(state.goalMl)}`;
+      document.getElementById('alertQuickDrinkBtnText').textContent = `${t('drinkNowPrefix')} (+${formatVolume(250)})`;
+      openModal('reminderAlertModal');
+
+      // 3) Fire native Browser Notification if permitted
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          const notif = new Notification(`💧 HydroMate — ${t('alertModalTitle')}`, {
+            body: `${t('alertModalDesc')} (${formatVolume(totalMl, false)} / ${formatVolume(state.goalMl)})`,
+            tag: 'hydromate-reminder',
+          });
+          notif.onclick = () => {
+            window.focus();
+            notif.close();
+          };
+        }
+      } catch (err) {
+        // Embedded iframe or unsupported environment — in-app modal covers it reliably
+      }
+    }
+
+    function testReminderNow() {
+      triggerReminderAlert(true);
+    }
+
+    function drinkFromReminderModal() {
+      closeModal('reminderAlertModal');
+      addWaterIntake(250, 'water');
+    }
+
+    function snoozeReminder(minutes = 10) {
+      closeModal('reminderAlertModal');
+      state.reminder.enabled = true;
+      state.reminder.paused = false;
+      state.reminder.remainingSec = minutes * 60;
+      saveState();
+      renderReminderSection();
+      renderReminderTickUI();
+      showToast(t('toastSnoozed'), 'info');
+    }
+
+    function toggleReminderEnabled(checked) {
+      state.reminder.enabled = checked;
+      if (checked) {
+        state.reminder.paused = false;
+        if (state.reminder.remainingSec <= 0) {
+          state.reminder.remainingSec = state.reminder.intervalMin * 60;
+        }
+      }
+      saveState();
+      renderReminderSection();
+      renderReminderTickUI();
+    }
+
+    function togglePauseReminder() {
+      if (!state.reminder.enabled) {
+        state.reminder.enabled = true;
+        state.reminder.paused = false;
+      } else {
+        state.reminder.paused = !state.reminder.paused;
+      }
+      saveState();
+      renderReminderSection();
+      renderReminderTickUI();
+    }
+
+    function resetReminderTimer() {
+      state.reminder.remainingSec = state.reminder.intervalMin * 60;
+      state.reminder.paused = false;
+      saveState();
+      renderReminderSection();
+      renderReminderTickUI();
+      showToast(t('toastTimerReset'), 'info');
+    }
+
+    function setReminderInterval(minutes) {
+      const m = Math.min(360, Math.max(1, Math.round(minutes)));
+      state.reminder.intervalMin = m;
+      state.reminder.remainingSec = m * 60;
+      saveState();
+      renderReminderSection();
+      renderReminderTickUI();
+      showToast(`${t('toastIntervalUpdated')} ${m} ${t('minUnit')}`, 'success');
+    }
+
+    function applyCustomInterval() {
+      const val = Number(document.getElementById('customIntervalInput').value);
+      if (!val || val < 1 || val > 360) {
+        showToast(t('toastInvalidInterval'), 'warning');
+        return;
+      }
+      setReminderInterval(val);
+    }
+
+    function updateActiveHours() {
+      const start = document.getElementById('startTimeInput').value || '08:00';
+      const end = document.getElementById('endTimeInput').value || '22:00';
+      state.reminder.startTime = start;
+      state.reminder.endTime = end;
+      saveState();
+      renderReminderSection();
+      renderReminderTickUI();
+    }
+
+    function toggleSoundEnabled(checked) {
+      state.reminder.soundEnabled = checked;
+      saveState();
+      if (checked) playDropPopSound();
+    }
+
+    function requestBrowserNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast(t('notifStatusUnsupported'), 'warning');
+        return;
+      }
+      try {
+        Notification.requestPermission().then((perm) => {
+          renderBrowserNotifStatus();
+          if (perm === 'granted') {
+            showToast(t('toastNotifGranted'), 'success');
+          } else {
+            showToast(t('toastNotifBlocked'), 'warning');
+          }
+        });
+      } catch (err) {
+        showToast(t('toastNotifBlocked'), 'warning');
+      }
+    }
+
+    /*************************************************************************
+     * 9. NAVIGATION, MODALS, CALCULATOR & PREFERENCES
+     *************************************************************************/
+    function switchTab(tabName) {
+      activeTab = tabName;
+      document.querySelectorAll('.tab-section').forEach((el) => {
+        el.classList.toggle('hidden', el.id !== `tab-${tabName}`);
+      });
+
+      // Desktop nav styles
+      document.querySelectorAll('.nav-desktop-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.className = isActive
+          ? 'nav-desktop-btn px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 bg-white dark:bg-slate-900 text-cyan-600 dark:text-cyan-400 shadow-sm'
+          : 'nav-desktop-btn px-4 py-2 rounded-xl text-sm font-medium transition-all flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      });
+
+      // Mobile nav styles
+      document.querySelectorAll('.nav-mobile-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.className = isActive
+          ? 'nav-mobile-btn flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95 bg-cyan-50 dark:bg-cyan-950/70 text-cyan-600 dark:text-cyan-400'
+          : 'nav-mobile-btn flex flex-col items-center justify-center py-2 rounded-2xl transition-all active:scale-95 text-slate-500 dark:text-slate-400';
+      });
+
+      if (tabName === 'history') renderHistorySection();
+      if (tabName === 'settings') renderSettingsSection();
+      if (tabName === 'reminders') renderReminderSection();
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    // Custom Drink Modal Logic
+    function openCustomDrinkModal() {
+      selectedCustomDrinkType = 'water';
+      customDrinkMl = 300;
+      renderCustomDrinkModal();
+      openModal('customDrinkModal');
+    }
+
+    function selectCustomDrinkType(typeId) {
+      selectedCustomDrinkType = typeId;
+      renderCustomDrinkTypes();
+    }
+
+    function renderCustomDrinkTypes() {
+      const grid = document.getElementById('drinkTypeGrid');
+      grid.innerHTML = DRINK_TYPES.map((d) => {
+        const active = d.id === selectedCustomDrinkType;
+        return `
+          <button onclick="selectCustomDrinkType('${d.id}')" class="p-2.5 rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+            active
+              ? 'border-cyan-500 bg-cyan-50/80 dark:bg-cyan-950/60'
+              : 'border-slate-200/80 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600'
+          }">
+            <span class="text-xl">${d.icon}</span>
+            <span class="text-[10px] font-semibold text-slate-700 dark:text-slate-200 truncate w-full text-center">${t(d.key)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderCustomDrinkModal() {
+      renderCustomDrinkTypes();
+      document.getElementById('customDrinkUnitSpan').textContent = getUnitLabel();
+      document.getElementById('customDrinkSlider').value = customDrinkMl;
+      document.getElementById('customDrinkInput').value = mlToUnitValue(customDrinkMl);
+    }
+
+    function adjustCustomDrink(deltaMl) {
+      customDrinkMl = Math.min(2000, Math.max(50, customDrinkMl + deltaMl));
+      document.getElementById('customDrinkSlider').value = Math.min(1500, customDrinkMl);
+      document.getElementById('customDrinkInput').value = mlToUnitValue(customDrinkMl);
+    }
+
+    function syncCustomDrinkInputFromSlider() {
+      customDrinkMl = Number(document.getElementById('customDrinkSlider').value);
+      document.getElementById('customDrinkInput').value = mlToUnitValue(customDrinkMl);
+    }
+
+    function syncCustomDrinkSliderFromInput() {
+      const rawVal = Number(document.getElementById('customDrinkInput').value);
+      if (rawVal > 0) {
+        customDrinkMl = unitValueToMl(rawVal);
+        document.getElementById('customDrinkSlider').value = Math.min(1500, Math.max(50, customDrinkMl));
+      }
+    }
+
+    function submitCustomDrink() {
+      const rawVal = Number(document.getElementById('customDrinkInput').value);
+      if (!rawVal || rawVal <= 0) {
+        showToast(t('toastInvalidGoal'), 'warning');
+        return;
+      }
+      const ml = unitValueToMl(rawVal);
+      closeModal('customDrinkModal');
+      addWaterIntake(ml, selectedCustomDrinkType);
+    }
+
+    // Smart Goal Calculator Logic
+    function openCalculatorModal() {
+      document.getElementById('calcWeightSlider').value = state.calcProfile.weight;
+      document.getElementById('calcHotClimateToggle').checked = state.calcProfile.hotClimate;
+      renderCalculatorActivityOptions();
+      updateCalculatorPreview();
+      openModal('calculatorModal');
+    }
+
+    function selectCalcActivity(level) {
+      state.calcProfile.activity = level;
+      renderCalculatorActivityOptions();
+      updateCalculatorPreview();
+    }
+
+    function renderCalculatorActivityOptions() {
+      const levels = [
+        { id: 'light', icon: '💻', titleKey: 'actLight', descKey: 'actLightDesc' },
+        { id: 'moderate', icon: '🏃', titleKey: 'actModerate', descKey: 'actModerateDesc' },
+        { id: 'active', icon: '🏋️', titleKey: 'actActive', descKey: 'actActiveDesc' },
+      ];
+      const container = document.getElementById('calcActivityOptions');
+      container.innerHTML = levels
+        .map((lvl) => {
+          const active = state.calcProfile.activity === lvl.id;
+          return `
+            <button onclick="selectCalcActivity('${lvl.id}')" class="p-3 rounded-2xl border-2 text-left flex items-center gap-3 transition active:scale-[0.99] ${
+              active
+                ? 'border-cyan-500 bg-cyan-50/70 dark:bg-cyan-950/60'
+                : 'border-slate-200/80 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600'
+            }">
+              <span class="text-xl shrink-0">${lvl.icon}</span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-slate-900 dark:text-white">${t(lvl.titleKey)}</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">${t(lvl.descKey)}</div>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function computeRecommendedMl() {
+      const weight = Number(document.getElementById('calcWeightSlider').value) || 65;
+      const hot = document.getElementById('calcHotClimateToggle').checked;
+      const activityBonus = state.calcProfile.activity === 'active' ? 700 : state.calcProfile.activity === 'moderate' ? 350 : 0;
+      const hotBonus = hot ? 350 : 0;
+      // Standard hydration formula: weight (kg) * 33 ml + activity + climate, rounded to nearest 50 ml
+      const rawMl = weight * 33 + activityBonus + hotBonus;
+      return Math.round(rawMl / 50) * 50;
+    }
+
+    function updateCalculatorPreview() {
+      const weight = Number(document.getElementById('calcWeightSlider').value) || 65;
+      document.getElementById('calcWeightValue').textContent = weight;
+      const recMl = computeRecommendedMl();
+      document.getElementById('calcRecommendedResult').textContent = formatVolume(recMl);
+    }
+
+    function applyCalculatedGoal() {
+      state.calcProfile.weight = Number(document.getElementById('calcWeightSlider').value) || 65;
+      state.calcProfile.hotClimate = document.getElementById('calcHotClimateToggle').checked;
+      state.goalMl = computeRecommendedMl();
+      saveState();
+      closeModal('calculatorModal');
+      renderAll();
+      showToast(`${t('toastGoalUpdated')} (${formatVolume(state.goalMl)})`, 'success');
+    }
+
+    function saveManualGoal() {
+      const val = Number(document.getElementById('goalInputField').value);
+      if (!val || val <= 0) {
+        showToast(t('toastInvalidGoal'), 'warning');
+        return;
+      }
+      state.goalMl = Math.max(100, unitValueToMl(val));
+      saveState();
+      renderAll();
+      showToast(`${t('toastGoalUpdated')} (${formatVolume(state.goalMl)})`, 'success');
+    }
+
+    // Language, Unit & Theme Switchers
+    function setLanguage(lang) {
+      state.lang = lang;
+      document.documentElement.lang = lang;
+      saveState();
+      renderAll();
+    }
+
+    function toggleLanguage() {
+      setLanguage(state.lang === 'th' ? 'en' : 'th');
+    }
+
+    function setUnit(unit) {
+      state.unit = unit;
+      saveState();
+      renderAll();
+    }
+
+    function cycleUnit() {
+      const order = ['ml', 'oz', 'cups'];
+      const next = order[(order.indexOf(state.unit) + 1) % order.length];
+      setUnit(next);
+    }
+
+    function setTheme(theme) {
+      state.theme = theme;
+      applyThemeClass();
+      saveState();
+      renderSettingsSection();
+    }
+
+    function toggleTheme() {
+      setTheme(state.theme === 'dark' ? 'light' : 'dark');
+    }
+
+    function applyThemeClass() {
+      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+    }
+
+    // Confirmation Dialog Actions (Replaces native confirm())
+    function openConfirmDialog(title, desc, onConfirm) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalDesc').textContent = desc;
+      confirmCallback = onConfirm;
+      openModal('confirmModal');
+    }
+
+    document.getElementById('confirmModalActionBtn').addEventListener('click', () => {
+      closeModal('confirmModal');
+      if (typeof confirmCallback === 'function') {
+        confirmCallback();
+        confirmCallback = null;
+      }
+    });
+
+    function confirmResetToday() {
+      openConfirmDialog(t('confirmResetTodayTitle'), t('confirmResetTodayDesc'), () => {
+        const key = getLocalDateKey();
+        state.logsByDate[key] = [];
+        if (state.celebratedDate === key) state.celebratedDate = '';
+        saveState();
+        renderAll();
+        showToast(t('toastResetTodayDone'), 'info');
+      });
+    }
+
+    function confirmClearAllHistory() {
+      openConfirmDialog(t('confirmClearAllTitle'), t('confirmClearAllDesc'), () => {
+        state.logsByDate = {};
+        state.celebratedDate = '';
+        saveState();
+        renderAll();
+        showToast(t('toastClearHistoryDone'), 'danger');
+      });
+    }
+
+    /*************************************************************************
+     * 10. UI RENDERERS
+     *************************************************************************/
+    function applyTranslations() {
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[state.lang][key]) {
+          el.textContent = I18N[state.lang][key];
+        }
+      });
+
+      document.getElementById('headerSubtitle').textContent = t('headerSubtitle');
+      document.getElementById('quickUnitBtn').textContent = getUnitLabel();
+      document.getElementById('quickAddUnitBadge').textContent = getUnitLabel();
+
+      // Bilingual header pill highlight
+      const badge = document.getElementById('langBadge');
+      const alt = document.getElementById('langBadgeAlt');
+      if (state.lang === 'th') {
+        badge.textContent = 'TH';
+        alt.textContent = 'EN';
+      } else {
+        badge.textContent = 'EN';
+        alt.textContent = 'TH';
+      }
+    }
+
+    function renderDashboard() {
+      const todayLogs = getTodayLogs();
+      const totalMl = getTodayTotalMl();
+      const goalMl = Math.max(1, state.goalMl);
+      const rawPct = (totalMl / goalMl) * 100;
+      const clampedPct = Math.min(100, Math.max(0, rawPct));
+      const displayPct = Math.round(rawPct);
+
+      // Today's formatted date
+      const now = new Date();
+      document.getElementById('todayDateLabel').textContent = now.toLocaleDateString(
+        state.lang === 'th' ? 'th-TH' : 'en-US',
+        { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }
+      );
+
+      // Goal Reached Banner
+      document.getElementById('goalReachedBanner').classList.toggle('hidden', totalMl < goalMl);
+
+      // Outer SVG Progress Ring (circumference = 2 * PI * 108 ≈ 678.58)
+      const circumference = 678.58;
+      const offset = circumference - (clampedPct / 100) * circumference;
+      document.getElementById('progressRingCircle').style.strokeDashoffset = offset;
+
+      // Inner Animated Liquid Wave Height
+      // At 0%: translateY(104%) (hidden below); at 100%: translateY(-6%) (fills top smoothly)
+      const translateY = clampedPct === 0 ? 104 : 100 - clampedPct * 1.04;
+      document.getElementById('liquidLevelWrapper').style.transform = `translateY(${translateY}%)`;
+
+      // Progress Text
+      document.getElementById('progressPercentText').textContent = `${displayPct}%`;
+      document.getElementById('currentIntakeText').textContent = formatVolume(totalMl, false);
+      document.getElementById('dailyGoalText').textContent = formatVolume(goalMl, true);
+
+      // Remaining Text
+      const remainingMl = Math.max(0, goalMl - totalMl);
+      const remainingEl = document.getElementById('remainingText');
+      if (remainingMl === 0) {
+        remainingEl.textContent = t('goalCompletedBadge');
+        remainingEl.className = 'text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400';
+      } else {
+        remainingEl.textContent = `${t('remainingPrefix')} ${formatVolume(remainingMl)}`;
+        remainingEl.className = 'text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300';
+      }
+
+      // Undo button state
+      document.getElementById('undoBtn').disabled = todayLogs.length === 0;
+
+      // Streak pill
+      document.getElementById('dashStreakCount').textContent = calculateStreak();
+
+      // Quick-Add Preset Buttons
+      const quickGrid = document.getElementById('quickAddGrid');
+      quickGrid.innerHTML = QUICK_PRESETS.map((p) => {
+        return `
+          <button onclick="addWaterIntake(${p.ml}, 'water')" class="group p-4 rounded-2xl bg-slate-50 hover:bg-cyan-50/80 dark:bg-slate-800/70 dark:hover:bg-cyan-950/50 border border-slate-200/70 dark:border-slate-700/70 hover:border-cyan-300 dark:hover:border-cyan-700 flex flex-col items-center justify-center text-center transition-all active:scale-95">
+            <span class="text-2xl sm:text-3xl mb-1.5 group-hover:scale-110 transition-transform">${p.icon}</span>
+            <span class="font-num font-bold text-base text-slate-900 dark:text-white">+${formatVolume(p.ml)}</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${t(p.key)}</span>
+          </button>
+        `;
+      }).join('');
+
+      // Today's Logs Preview (latest 5 on Dashboard)
+      document.getElementById('todayLogCountBadge').textContent = todayLogs.length;
+      renderLogList('dashTodayLogList', todayLogs.slice(0, 5));
+    }
+
+    function renderLogList(containerId, logs) {
+      const el = document.getElementById(containerId);
+      if (!logs || logs.length === 0) {
+        el.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700">
+            <div class="text-3xl mb-2">💧</div>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">${t('emptyLogText')}</p>
+          </div>
+        `;
+        return;
+      }
+
+      el.innerHTML = logs
+        .map((item) => {
+          const drink = DRINK_TYPES.find((d) => d.id === item.type) || DRINK_TYPES[0];
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl ${drink.color} flex items-center justify-center text-lg shrink-0">
+                  ${drink.icon}
+                </div>
+                <div class="min-w-0">
+                  <div class="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>${t(drink.key)}</span>
+                    <span class="font-num font-bold text-cyan-600 dark:text-cyan-400">+${formatVolume(item.amountMl)}</span>
+                  </div>
+                  <div class="text-[11px] font-num text-slate-500 dark:text-slate-400">${formatTimeHHMM(item.timestamp)}</div>
+                </div>
+              </div>
+              <button onclick="deleteLogEntry('${item.id}')" aria-label="Delete" class="w-8 h-8 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 flex items-center justify-center transition active:scale-90 shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderReminderTickUI() {
+      const enabled = state.reminder.enabled;
+      const paused = state.reminder.paused;
+      const insideWindow = isWithinActiveHours();
+
+      let dashText = '';
+      let bigText = '';
+      let badgeText = '';
+      let dotClass = 'bg-emerald-300 animate-pulse';
+
+      if (!enabled) {
+        dashText = t('statusOff');
+        bigText = '--:--';
+        badgeText = t('statusOff');
+        dotClass = 'bg-slate-300';
+      } else if (paused) {
+        dashText = `${t('statusPaused')} (${formatCountdown(state.reminder.remainingSec)})`;
+        bigText = formatCountdown(state.reminder.remainingSec);
+        badgeText = t('statusPaused');
+        dotClass = 'bg-amber-300';
+      } else if (!insideWindow) {
+        dashText = `${state.reminder.startTime}`;
+        bigText = formatCountdown(state.reminder.remainingSec);
+        badgeText = t('statusOutside');
+        dotClass = 'bg-amber-300';
+      } else {
+        const formatted = formatCountdown(state.reminder.remainingSec);
+        dashText = formatted;
+        bigText = formatted;
+        badgeText = t('statusActive');
+        dotClass = 'bg-emerald-300 animate-pulse';
+      }
+
+      document.getElementById('dashReminderCountdown').textContent = dashText;
+      document.getElementById('bigCountdownDisplay').textContent = bigText;
+      document.getElementById('reminderStatusBadgeText').textContent = badgeText;
+      document.getElementById('reminderStatusDot').className = `w-2 h-2 rounded-full ${dotClass}`;
+    }
+
+    function renderBrowserNotifStatus() {
+      const statusEl = document.getElementById('browserNotifStatusText');
+      const btnEl = document.getElementById('grantNotifBtn');
+
+      if (!('Notification' in window)) {
+        statusEl.textContent = t('notifStatusUnsupported');
+        btnEl.disabled = true;
+        btnEl.classList.add('opacity-50', 'cursor-not-allowed');
+        btnEl.textContent = t('grantPermissionBtn');
+        return;
+      }
+
+      const perm = Notification.permission;
+      if (perm === 'granted') {
+        statusEl.textContent = t('notifStatusGranted');
+        btnEl.textContent = t('notifGrantedBtn');
+        btnEl.className = 'px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold shrink-0 cursor-default';
+      } else if (perm === 'denied') {
+        statusEl.textContent = t('notifStatusDenied');
+        btnEl.textContent = t('grantPermissionBtn');
+        btnEl.className = 'px-4 py-2 rounded-xl bg-slate-300 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold shrink-0';
+      } else {
+        statusEl.textContent = t('notifStatusDefault');
+        btnEl.textContent = t('grantPermissionBtn');
+        btnEl.className = 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 transition active:scale-95';
+      }
+    }
+
+    function renderReminderSection() {
+      document.getElementById('reminderEnabledToggle').checked = state.reminder.enabled;
+      document.getElementById('soundToggle').checked = state.reminder.soundEnabled;
+      document.getElementById('startTimeInput').value = state.reminder.startTime;
+      document.getElementById('endTimeInput').value = state.reminder.endTime;
+      document.getElementById('customIntervalInput').value = state.reminder.intervalMin;
+      document.getElementById('activeWindowSummary').textContent = `${t('activeWindowPrefix')} ${state.reminder.startTime} - ${state.reminder.endTime}`;
+
+      // Pause / Resume Button Label
+      const isPausedOrOff = !state.reminder.enabled || state.reminder.paused;
+      document.getElementById('pauseResumeText').textContent = isPausedOrOff ? t('resumeBtn') : t('pauseBtn');
+      document.getElementById('pauseIcon').innerHTML = isPausedOrOff
+        ? '<path d="M8 5v14l11-7z"/>'
+        : '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+
+      // Interval Presets Grid
+      const grid = document.getElementById('intervalPresetGrid');
+      grid.innerHTML = INTERVAL_PRESETS.map((m) => {
+        const active = state.reminder.intervalMin === m;
+        return `
+          <button onclick="setReminderInterval(${m})" class="py-2.5 px-2 rounded-2xl border-2 text-center transition active:scale-95 ${
+            active
+              ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 font-bold'
+              : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-cyan-300 font-medium'
+          }">
+            <span class="font-num text-sm">${m}</span>
+            <span class="text-[11px] ml-0.5">${t('minUnit')}</span>
+          </button>
+        `;
+      }).join('');
+
+      renderBrowserNotifStatus();
+      renderReminderTickUI();
+    }
+
+    function renderHistorySection() {
+      const days = getLast7DaysData();
+      const streak = calculateStreak();
+      const metCount = days.filter((d) => d.metGoal).length;
+      const weeklyRate = Math.round((metCount / 7) * 100);
+      const avgMl = Math.round(days.reduce((sum, d) => sum + d.totalMl, 0) / 7);
+
+      document.getElementById('histStreakVal').textContent = streak;
+      document.getElementById('histWeeklyRateVal').textContent = `${weeklyRate}%`;
+      document.getElementById('histDailyAvgVal').textContent = formatVolume(avgMl);
+
+      // 7-Day Bar Chart Scaling
+      const maxBarMl = Math.max(state.goalMl * 1.15, ...days.map((d) => d.totalMl * 1.1), 500);
+      const goalLinePct = Math.min(96, Math.max(10, (state.goalMl / maxBarMl) * 100));
+
+      document.getElementById('chartGoalLine').style.bottom = `${goalLinePct}%`;
+      document.getElementById('chartGoalLineLabel').textContent = `${t('goalLinePrefix')} ${formatVolume(state.goalMl)}`;
+
+      const weekdays = t('weekdaysShort');
+      const chartEl = document.getElementById('weeklyBarChart');
+      chartEl.innerHTML = days
+        .map((day) => {
+          const heightPct = day.totalMl > 0 ? Math.max(5, Math.min(100, (day.totalMl / maxBarMl) * 100)) : 2;
+          const barColor = day.metGoal
+            ? 'bg-gradient-to-t from-emerald-500 to-teal-400 shadow-sm shadow-emerald-500/30'
+            : day.totalMl > 0
+            ? 'bg-gradient-to-t from-blue-500 to-cyan-400 shadow-sm shadow-cyan-500/25'
+            : 'bg-slate-200 dark:bg-slate-800';
+          const labelDay = day.isToday ? t('todayShort') : weekdays[day.weekdayIdx];
+
+          return `
+            <div class="h-full flex flex-col items-center justify-end group relative">
+              <!-- Value above bar -->
+              <span class="text-[10px] font-num font-bold mb-1 transition-opacity ${
+                day.totalMl > 0 ? 'text-slate-600 dark:text-slate-300' : 'text-slate-300 dark:text-slate-700'
+              }">
+                ${day.totalMl > 0 ? formatVolume(day.totalMl, false) : '0'}
+              </span>
+
+              <!-- Bar Column -->
+              <div class="w-full max-w-[36px] flex-1 flex items-end">
+                <div class="w-full rounded-t-xl ${barColor} transition-all duration-500" style="height: ${heightPct}%;"></div>
+              </div>
+
+              <!-- Day Label -->
+              <div class="mt-2 text-center leading-tight">
+                <div class="text-[11px] font-semibold ${
+                  day.isToday ? 'text-cyan-600 dark:text-cyan-400' : 'text-slate-500 dark:text-slate-400'
+                }">${labelDay}</div>
+                <div class="text-[10px] font-num text-slate-400 dark:text-slate-500">${day.dayNum}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      // Full Today's Timeline
+      const todayLogs = getTodayLogs();
+      document.getElementById('histTodayTotalBadge').textContent = formatVolume(getTodayTotalMl());
+      renderLogList('historyTodayLogList', todayLogs);
+    }
+
+    function renderSettingsSection() {
+      // Goal input field in current unit
+      document.getElementById('goalInputField').value = mlToUnitValue(state.goalMl);
+      document.getElementById('goalInputUnitLabel').textContent = getUnitLabel();
+
+      // Active button helper
+      const activeCls = 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300';
+      const idleCls = 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600';
+
+      // Language buttons
+      document.getElementById('langOptTh').className = `p-3.5 rounded-2xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 ${
+        state.lang === 'th' ? activeCls : idleCls
+      }`;
+      document.getElementById('langOptEn').className = `p-3.5 rounded-2xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 ${
+        state.lang === 'en' ? activeCls : idleCls
+      }`;
+
+      // Unit buttons
+      document.getElementById('unitOptMl').className = `p-3 rounded-2xl border-2 text-center transition active:scale-95 ${
+        state.unit === 'ml' ? activeCls : idleCls
+      }`;
+      document.getElementById('unitOptOz').className = `p-3 rounded-2xl border-2 text-center transition active:scale-95 ${
+        state.unit === 'oz' ? activeCls : idleCls
+      }`;
+      document.getElementById('unitOptCups').className = `p-3 rounded-2xl border-2 text-center transition active:scale-95 ${
+        state.unit === 'cups' ? activeCls : idleCls
+      }`;
+
+      // Theme buttons
+      document.getElementById('themeOptLight').className = `p-3.5 rounded-2xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 ${
+        state.theme === 'light' ? activeCls : idleCls
+      }`;
+      document.getElementById('themeOptDark').className = `p-3.5 rounded-2xl border-2 text-sm font-semibold flex items-center justify-center gap-2 transition active:scale-95 ${
+        state.theme === 'dark' ? activeCls : idleCls
+      }`;
+    }
+
+    function renderAll() {
+      applyThemeClass();
+      applyTranslations();
+      renderDashboard();
+      renderReminderSection();
+      renderHistorySection();
+      renderSettingsSection();
+      switchTab(activeTab);
+    }
+
+    /*************************************************************************
+     * 11. BOOTSTRAP APP ON LOAD
+     *************************************************************************/
+    window.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.lang = state.lang;
+      renderAll();
+      startReminderEngine();
+    });
+
+    // Close modals smoothly on backdrop click
+    ['customDrinkModal', 'calculatorModal', 'reminderAlertModal', 'confirmModal'].forEach((modalId) => {
+      const el = document.getElementById(modalId);
+      el.addEventListener('click', (e) => {
+        if (e.target === el) closeModal(modalId);
+      });
+    });
+  </script>
+</body>
+</html>
